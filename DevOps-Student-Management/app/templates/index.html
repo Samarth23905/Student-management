@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM University - Student Management Portal</title>
+<style>
+:root{--maroon:#7b1e3a;--ink:#1f2330;--mute:#5d6475;--line:#e3e6ee;--bg:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--maroon);color:#fff;padding:16px 28px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:20px;margin:0}nav a{color:#fff;margin-left:18px;text-decoration:none;font-size:14px}
+main{max-width:1000px;margin:24px auto;padding:0 16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 18px}
+.stat span{display:block;color:var(--mute);font-size:13px}.stat b{font-size:28px;color:var(--maroon)}
+section{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:22px}
+h2{margin:0 0 12px;font-size:17px}table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--maroon);color:#fff;text-align:left;padding:8px 10px}td{padding:8px 10px;border-bottom:1px solid var(--line)}
+input,button{font:inherit;padding:7px 10px;border:1px solid #c9cdd8;border-radius:4px}
+button{background:var(--maroon);color:#fff;border-color:var(--maroon);cursor:pointer}button.ghost{background:#fff;color:var(--maroon)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e8a3b8;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}#msg{color:var(--maroon);font-size:14px;min-height:20px}
+@media(max-width:640px){.stats{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>GM University &ndash; Student Management Portal</h1>
+<nav><a href="#roster">Roster</a><a href="#modules">Modules</a><a href="/metrics">Metrics</a></nav></header>
+<main>
+<div class="stats">
+<div class="stat"><span>Total students</span><b>{{ total }}</b></div>
+<div class="stat"><span>Sections</span><b>{{ sections }}</b></div>
+<div class="stat"><span>Modules</span><b>{{ modules|length }}</b></div></div>
+<p id="msg" role="status"></p>
+<section id="roster"><h2>Section {{ section }} roster</h2>
+<div class="row"><input type="file" id="csv" accept=".csv" aria-label="Roster CSV file">
+<button onclick="uploadCsv()">Upload roster CSV</button></div>
+<table><thead><tr><th>USN</th><th>Name</th><th>Semester</th></tr></thead><tbody>
+{% for s in students %}<tr><td>{{ s.usn }}</td><td>{{ s.name }}</td><td>{{ s.semester }}</td></tr>
+{% else %}<tr><td colspan="3">No students yet. Upload a CSV with columns usn, name, section, semester.</td></tr>{% endfor %}
+</tbody></table></section>
+<section id="modules"><h2>Academic modules</h2>
+<div class="row"><input id="mcode" placeholder="Code (e.g. CS401)"><input id="mtitle" placeholder="Title">
+<input id="mcred" type="number" min="1" max="6" value="3" style="width:80px" aria-label="Credits">
+<input id="msem" type="number" min="1" max="8" value="4" style="width:80px" aria-label="Semester">
+<button onclick="addModule()">Add module</button></div>
+<table><thead><tr><th>Code</th><th>Title</th><th>Credits</th><th>Sem</th><th></th></tr></thead><tbody>
+{% for m in modules %}<tr><td>{{ m.code }}</td><td>{{ m.title }}</td><td>{{ m.credits }}</td><td>{{ m.semester }}</td>
+<td><button class="ghost" onclick="editModule({{ m.id }},'{{ m.title|e }}')">Rename</button>
+<button class="ghost" onclick="delModule({{ m.id }})">Delete</button></td></tr>
+{% else %}<tr><td colspan="5">No modules yet. Add one above.</td></tr>{% endfor %}
+</tbody></table></section></main>
+<script>
+const msg=t=>document.getElementById('msg').textContent=t;
+async function call(url,opt){const r=await fetch(url,opt);const j=await r.json();if(!r.ok){msg(j.error||'Request failed');throw 0}return j}
+async function uploadCsv(){const f=document.getElementById('csv').files[0];if(!f){msg('Choose a CSV file first.');return}
+const fd=new FormData();fd.append('file',f);const j=await call('/api/students/upload',{method:'POST',body:fd});
+msg(`Imported ${j.imported} students. Rejected: ${j.rejected.length}`);setTimeout(()=>location.reload(),900)}
+async function addModule(){await call('/api/modules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:mcode.value,title:mtitle.value,credits:+mcred.value,semester:+msem.value})});location.reload()}
+async function editModule(id,t){const n=prompt('New title',t);if(!n)return;await call('/api/modules/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:n})});location.reload()}
+async function delModule(id){if(!confirm('Delete this module?'))return;await call('/api/modules/'+id,{method:'DELETE'});location.reload()}
+</script></body></html>
